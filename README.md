@@ -1,59 +1,66 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Notes
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## To run the application composer docker up
 
-## About Laravel
+```bash
+docker-compose up -d
+./vendor/bin/sail php artisan migrate:refresh --seed
+```
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Open Translation Management Service.postman_collection.json in postman (Mark sure to login and update the bearer-token)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Install laravel pint for psr-12 standard implementation
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```bash
+composer require laravel/pint --dev
+```
 
-## Learning Laravel
+## Install VSCode laravel pint extention to run laravel pint onsave https://marketplace.visualstudio.com/items?itemName=open-southeners.laravel-pint
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Install laravel sail with postgres
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+composer require laravel/sail --dev
+php artisan sail:install
+```
 
-## Laravel Sponsors
+## Install SacLaravel Sanctum
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```bash
+php artisan install:api
+```
 
-### Premium Partners
+## Design Choices
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+1. Database Architecture: Normalized "Key-Content" Split
+   Instead of a single "flat" table, I chose a three-table structure: translation_keys, locales, and translations.
 
-## Contributing
+Choice: Decouple the "Key Identity" from the "Localized Content."
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Reasoning: In a flat table, the string auth.login.welcome would be duplicated 100,000 times for 100k records. By storing it once in translation_keys and referencing it by an integer ID, we significantly reduce the database footprint and memory usage.
 
-## Code of Conduct
+Scalability: This makes adding a new language (Locale) a simple matter of adding rows to the translations table without altering the schema or duplicating key strings.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+2. Performance: Query Builder vs. Eloquent
+   Choice: Use Eloquent for CRUD (Read/Write) but use Query Builder (DB::table) for the JSON Export and massive searches.
 
-## Security Vulnerabilities
+Reasoning: Eloquent’s Model hydration is expensive. Instantiating 100,000 Model objects in a single request would consume gigabytes of RAM and easily exceed the 500ms limit. The Query Builder with pluck() or cursor() interacts directly with the PDO result set, hitting the <200ms target consistently.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+3. Search Strategy: Full-Text Indexing
+   Choice: Implement FULLTEXT indexes on the content column rather than standard B-Tree indexes or LIKE queries.
 
-## License
+Reasoning: \* LIKE '%term%' results in a full table scan, which is a performance killer at 100k+ rows.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+A Full-Text index creates an inverted index, allowing for sub-10ms searches even on massive text datasets.
+
+4. API Security & Design
+   Choice: Laravel Sanctum + Form Requests.
+
+Reasoning: \* Sanctum: Lightweight token-based auth is perfect for API-driven services without the overhead of Passport/OAuth2.
+
+Form Requests: Moves validation logic out of the controller, adhering to the Single Responsibility Principle (SOLID).
+
+5. Scalability: Batch Seeding
+   Choice: Batch inserts via the Query Builder in the Seeder.
+
+Reasoning: Individual Eloquent create() calls fire model events and separate SQL queries. Batching 5,000 records at a time reduces 100,000 round-trips to just 20, making the scalability test runnable in seconds rather than minutes.

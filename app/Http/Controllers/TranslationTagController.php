@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\TranslationTag;
+use App\Models\Tag;
 use Illuminate\Http\Request;
 
 class TranslationTagController extends Controller
@@ -12,6 +12,6 @@ class TranslationTagController extends Controller
      */
     public function __invoke(Request $request)
     {
-        return TranslationTag::list();
+        return Tag::all();
     }
 }

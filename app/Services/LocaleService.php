@@ -18,7 +18,6 @@ class LocaleService
 
     public function show($id)
     {
-        // dd(123213);
         return Locale::findOrFail($id);
     }
 

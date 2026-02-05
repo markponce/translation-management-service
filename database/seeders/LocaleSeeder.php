@@ -16,7 +16,6 @@ class LocaleSeeder extends Seeder
             ['code' => 'en', 'name' => 'English'],
             ['code' => 'fr', 'name' => 'French'],
             ['code' => 'es', 'name' => 'Spanish'],
-            ['code' => 'de', 'name' => 'German'],
         ];
 
         $data = collect($locales)->map(function ($locale) {
