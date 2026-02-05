@@ -24,7 +24,7 @@ composer require laravel/sail --dev
 php artisan sail:install
 ```
 
-## Install SacLaravel Sanctum
+## Install Laravel Sanctum
 
 ```bash
 php artisan install:api
